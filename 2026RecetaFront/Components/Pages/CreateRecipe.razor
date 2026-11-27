@@ -1,0 +1,213 @@
+﻿@page "/recipes/crear"
+@attribute [Authorize]
+@using System.Net.Http.Headers
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using _2026RecetaFront.DTOs
+@using _2026RecetaFront.DTOs.RecipeIngredients
+@using _2026RecetaFront.Services
+
+@inject RecipeService recipeService
+@inject ITokenService tokenService
+@inject HttpClient http
+@inject AuthenticationStateProvider authStateProvider
+@inject NavigationManager navigation
+
+<PageTitle>Nueva Receta</PageTitle>
+
+<div class="container my-4" style="max-width: 800px;">
+    <div class="card shadow border-0">
+        <div class="card-body p-4">
+            <h2 class="h4 text-brand mb-4">Crear Nueva Receta</h2>
+
+            @if (!string.IsNullOrEmpty(mensajeError))
+            {
+                <div class="alert alert-danger">@mensajeError</div>
+            }
+
+            <EditForm Model="nuevaReceta" OnValidSubmit="GuardarReceta" FormName="createRecipeForm">
+                <DataAnnotationsValidator />
+                <ValidationSummary class="alert alert-warning" />
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Nombre de la receta</label>
+                    <InputText @bind-Value="nuevaReceta.Name" class="form-control" placeholder="Ej. Tacos al pastor" />
+                    <ValidationMessage For="@(() => nuevaReceta.Name)" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Descripción corta</label>
+                    <InputTextArea @bind-Value="nuevaReceta.Description" class="form-control" rows="2" />
+                    <ValidationMessage For="@(() => nuevaReceta.Description)" />
+                </div>
+
+                <div class="row mb-3">
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">Categoría</label>
+                        <InputSelect @bind-Value="nuevaReceta.CategoryId" class="form-select">
+                            <option value="0">-- Selecciona --</option>
+                            @foreach (var cat in categorias)
+                            {
+                                <option value="@cat.Id">@cat.Name</option>
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="@(() => nuevaReceta.CategoryId)" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">Porciones</label>
+                        <InputNumber @bind-Value="nuevaReceta.Servings" class="form-control" />
+                        <ValidationMessage For="@(() => nuevaReceta.Servings)" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">Tiempo (minutos)</label>
+                        <InputNumber @bind-Value="nuevaReceta.PrepTimeMinutes" class="form-control" />
+                        <ValidationMessage For="@(() => nuevaReceta.PrepTimeMinutes)" />
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <label class="form-label fw-bold mb-0">Ingredientes</label>
+                        <button type="button" class="btn btn-sm btn-outline-primary" @onclick="AgregarFilaIngrediente">
+                            + Agregar ingrediente
+                        </button>
+                    </div>
+
+                    @for (int i = 0; i < ingredientesSeleccionados.Count; i++)
+                    {
+                        var index = i;
+                        <div class="row g-2 mb-2 align-items-center">
+                            <div class="col-7">
+                                <select class="form-select" @bind="ingredientesSeleccionados[index].IngredientId">
+                                    <option value="0">-- Elige un ingrediente --</option>
+                                    @foreach (var ing in catalogoIngredientes)
+                                    {
+                                        <option value="@ing.Id">@ing.Name (@ing.Unit)</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-3">
+                                <InputNumber class="form-control" placeholder="Cantidad"
+                                             @bind-Value="ingredientesSeleccionados[index].Quantity"
+                                             @bind-Value:event="oninput" />
+                            </div>
+                            <div class="col-2">
+                                <button type="button" class="btn btn-outline-danger w-100"
+                                        @onclick="() => ingredientesSeleccionados.RemoveAt(index)">
+                                    X
+                                </button>
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-bold">Instrucciones de preparación</label>
+                    <InputTextArea @bind-Value="nuevaReceta.Instructions" class="form-control" rows="5" />
+                    <ValidationMessage For="@(() => nuevaReceta.Instructions)" />
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-brand" disabled="@guardando">
+                        @(guardando ? "Guardando..." : "Guardar Receta")
+                    </button>
+                    <a href="/" class="btn btn-outline-secondary">Cancelar</a>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+</div>
+
+@code {
+    private RecipesCreateDtos nuevaReceta = new();
+    private List<RecipeIngredientCreateDtos> ingredientesSeleccionados = new();
+    private List<ItemCatalogo> categorias = new();
+    private List<ItemCatalogo> catalogoIngredientes = new();
+    private string? mensajeError;
+    private bool guardando = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var token = await tokenService.ObtenerToken();
+        if (!string.IsNullOrEmpty(token))
+        {
+            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+
+        var authState = await authStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+
+        nuevaReceta.UserId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                          ?? user.FindFirst("nameid")?.Value
+                          ?? user.FindFirst("sub")?.Value
+                          ?? user.FindFirst("id")?.Value
+                          ?? user.FindFirst(ClaimTypes.Email)?.Value
+                          ?? user.FindFirst("email")?.Value
+                          ?? "";
+
+        try
+        {
+            categorias = await http.GetFromJsonAsync<List<ItemCatalogo>>("api/Categories") ?? new();
+            catalogoIngredientes = await http.GetFromJsonAsync<List<ItemCatalogo>>("api/Ingredients") ?? new();
+        }
+        catch (Exception ex)
+        {
+            mensajeError = $"No se pudieron cargar los catálogos: {ex.Message}";
+        }
+    }
+
+    private void AgregarFilaIngrediente()
+    {
+        ingredientesSeleccionados.Add(new RecipeIngredientCreateDtos { Quantity = 1 });
+    }
+
+    private async Task GuardarReceta()
+    {
+        guardando = true;
+        mensajeError = null;
+
+        try
+        {
+            var token = await tokenService.ObtenerToken();
+            if (!string.IsNullOrEmpty(token))
+            {
+                http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            }
+
+            nuevaReceta.RecipeIngredients = ingredientesSeleccionados
+                .Where(x => x.IngredientId > 0 && x.Quantity > 0)
+                .ToList();
+
+            var response = await http.PostAsJsonAsync("api/Recipes", nuevaReceta);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var detalleError = await response.Content.ReadAsStringAsync();
+                mensajeError = $"Error {(int)response.StatusCode} ({response.ReasonPhrase}): {detalleError}";
+                return;
+            }
+
+            var recetaCreada = await response.Content.ReadFromJsonAsync<RecipeDtos>();
+            if (recetaCreada != null)
+            {
+                navigation.NavigateTo($"/recipes/{recetaCreada.Id}");
+            }
+        }
+        catch (Exception ex)
+        {
+            mensajeError = $"Error al guardar: {ex.Message}";
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
+
+    private class ItemCatalogo
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = default!;
+        public string? Unit { get; set; }
+    }
+}

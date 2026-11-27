@@ -1,4 +1,12 @@
 ﻿@inherits LayoutComponentBase
+@using System.Net.Http.Headers
+@using _2026RecetaFront.Auth
+@using _2026RecetaFront.Services
+
+@inject ITokenService tokenService
+@inject AuthenticationStateProvider authStateProvider
+@inject HttpClient http
+@inject NavigationManager navigation
 
 <div class="page">
     <div class="sidebar">
@@ -6,8 +14,34 @@
     </div>
 
     <main>
-        <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
+        <div class="top-row px-4 d-flex justify-content-between align-items-center">
+            <span class="fw-semibold text-muted small d-none d-sm-inline">
+                <i class="bi bi-journal-richtext text-brand me-1"></i> Gestión de Recetas
+            </span>
+
+            <div class="d-flex align-items-center gap-3 ms-auto">
+                <AuthorizeView>
+                    <Authorized>
+                        <a href="/recipes/crear" class="btn btn-sm btn-brand">
+                            <i class="bi bi-plus-lg me-1"></i> Nueva Receta
+                        </a>
+
+                        <div class="d-flex align-items-center gap-2 bg-light px-3 py-1 rounded-pill border">
+                            <i class="bi bi-person-circle text-brand"></i>
+                            <span class="small fw-medium text-dark">@context.User.Identity?.Name</span>
+                        </div>
+
+                        <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" @onclick="CerrarSesion">
+                            <i class="bi bi-box-arrow-right me-1"></i> Salir
+                        </button>
+                    </Authorized>
+                    <NotAuthorized>
+                        <a href="/login" class="btn btn-sm btn-brand rounded-pill px-4">
+                            <i class="bi bi-box-arrow-in-right me-1"></i> Iniciar Sesión
+                        </a>
+                    </NotAuthorized>
+                </AuthorizeView>
+            </div>
         </div>
 
         <article class="content px-4">
@@ -21,3 +55,18 @@
     <a href="." class="reload">Reload</a>
     <span class="dismiss">🗙</span>
 </div>
+
+@code {
+    private async Task CerrarSesion()
+    {
+        await tokenService.EliminarToken();
+        http.DefaultRequestHeaders.Authorization = null;
+
+        if (authStateProvider is AuthStateProvider customAuth)
+        {
+            customAuth.NotificarLogout();
+        }
+
+        navigation.NavigateTo("/login");
+    }
+}

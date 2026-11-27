@@ -58,3 +58,83 @@ h1:focus {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
     text-align: start;
 }
+
+:root {
+    --brand-primary: #d9534f;
+    --brand-primary-hover: #c0392b;
+    --brand-soft: #fdf2f2;
+    --surface-bg: #f6f7fb;
+    --text-main: #1e293b;
+    --text-muted: #64748b;
+}
+
+body {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: var(--surface-bg);
+    color: var(--text-main);
+}
+
+.text-brand {
+    color: var(--brand-primary) !important;
+}
+
+.bg-brand-soft {
+    background-color: var(--brand-soft) !important;
+    color: var(--brand-primary) !important;
+}
+
+.btn-brand {
+    background-color: var(--brand-primary);
+    border-color: var(--brand-primary);
+    color: #fff;
+    font-weight: 600;
+    border-radius: 0.6rem;
+    padding: 0.5rem 1.25rem;
+    transition: all 0.2s ease;
+}
+
+    .btn-brand:hover, .btn-brand:focus {
+        background-color: var(--brand-primary-hover);
+        border-color: var(--brand-primary-hover);
+        color: #fff;
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(217, 83, 79, 0.28);
+    }
+
+/* Tarjetas de recetas en el inicio */
+.recipe-card {
+    border: 1px solid rgba(0, 0, 0, 0.05);
+    border-radius: 1rem;
+    background: #ffffff;
+    transition: transform 0.22s ease, box-shadow 0.22s ease;
+    overflow: hidden;
+}
+
+    .recipe-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 12px 24px rgba(15, 23, 42, 0.08) !important;
+    }
+
+.recipe-card-banner {
+    height: 6px;
+    background: linear-gradient(90deg, #d9534f 0%, #f39c12 100%);
+}
+
+/* Controles de formulario */
+.form-control, .form-select {
+    border-radius: 0.6rem;
+    border-color: #cbd5e1;
+    padding: 0.55rem 0.85rem;
+}
+
+    .form-control:focus, .form-select:focus {
+        border-color: var(--brand-primary);
+        box-shadow: 0 0 0 0.2rem rgba(217, 83, 79, 0.15);
+    }
+
+/* Barra superior */
+.top-row {
+    background-color: #ffffff !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    height: 4rem;
+}

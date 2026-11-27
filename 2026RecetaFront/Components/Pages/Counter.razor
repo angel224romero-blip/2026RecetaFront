@@ -7,7 +7,11 @@
 
 <p role="status">Current count: @currentCount</p>
 
-<button class="btn btn-primary" @onclick="IncrementCount">Click me</button>
+<button class="btn btn-primary" @onclick="IncrementCount">Incrementar</button>
+
+<button class="btn btn-primary" @onclick="DecrementCount">Restar</button>
+
+<button class="btn btn-primary" @onclick="Reset">Reiniciar</button>
 
 @code {
     private int currentCount = 0;
@@ -15,5 +19,20 @@
     private void IncrementCount()
     {
         currentCount++;
+    }
+
+    private void DecrementCount()
+    {
+        currentCount--;
+        if(currentCount < 0)
+        {
+            currentCount = 0;
+        }
+    }
+    private void Reset()
+    {
+        currentCount = 0;
+    }
+
     }
 }

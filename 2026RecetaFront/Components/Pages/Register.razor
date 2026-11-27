@@ -1,0 +1,94 @@
+﻿@page "/register"
+@using Microsoft.AspNetCore.Components.Authorization
+@using _2026RecetaFront.Auth
+@using _2026RecetaFront.DTOs
+@using _2026RecetaFront.Services
+
+@inject IAuthService authService
+@inject NavigationManager navigation
+@inject AuthenticationStateProvider authStateProvider
+
+<PageTitle>Registro</PageTitle>
+
+<div class="login-page">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-12 col-sm-10 col-md-7 col-lg-5">
+                <div class="card shadow border-0 login-card">
+                    <div class="card-body p-4">
+                        <div class="text-center mb-4">
+                            <div class="login-logo bg-brand text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-3">
+                                <span class="fw-bold">RA</span>
+                            </div>
+                            <h2 class="h4 text-brand mb-1">Crear Cuenta</h2>
+                            <p class="text-muted mb-3">Completa tus datos para registrarte</p>
+                        </div>
+
+                        @if (!string.IsNullOrEmpty(mensajeError))
+                        {
+                            <div class="alert alert-danger alert-dismissible fade show">
+                                @mensajeError
+                            </div>
+                        }
+
+                        <EditForm Model="credenciales" OnValidSubmit="HandleRegister" FormName="registerForm">
+                            <DataAnnotationsValidator />
+
+                            <div class="mb-3">
+                                <label class="form-label">Correo electrónico</label>
+                                <InputText @bind-Value="credenciales.Email" class="form-control" placeholder="correo@ejemplo.com" />
+                                <ValidationMessage For="@(() => credenciales.Email)" />
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Contraseña</label>
+                                <InputText type="password" @bind-Value="credenciales.Password" class="form-control" placeholder="*********" />
+                                <ValidationMessage For="@(() => credenciales.Password)" />
+                            </div>
+
+                            <button type="submit" class="btn btn-brand w-100 mb-3" disabled="@cargando">
+                                @if (cargando)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-2"></span>
+                                }
+                                Registrarse
+                            </button>
+
+                            <div class="text-center">
+                                <span class="text-muted small">¿Ya tienes una cuenta? </span>
+                                <NavLink href="/Login" class="small link-brand fw-bold">Inicia sesión</NavLink>
+                            </div>
+                        </EditForm>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private CredencialesUsuario credenciales = new();
+    private bool cargando = false;
+    private string mensajeError = string.Empty;
+
+    private async Task HandleRegister()
+    {
+        cargando = true;
+        mensajeError = string.Empty;
+
+        try
+        {
+            await authService.Registrar(credenciales);
+            // Redirige al Login tras un registro exitoso
+            navigation.NavigateTo("/");
+        }
+        catch (Exception ex)
+        {
+            mensajeError = $"Error al registrar usuario: {ex.Message}";
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+}

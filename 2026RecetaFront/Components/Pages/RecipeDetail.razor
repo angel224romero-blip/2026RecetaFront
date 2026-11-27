@@ -1,0 +1,505 @@
+﻿@page "/recipes/{Id:int}"
+@using System.Net.Http.Headers
+@using System.Security.Claims
+@using _2026RecetaFront.DTOs
+@using _2026RecetaFront.Services
+
+@inject HttpClient http
+@inject ITokenService tokenService
+@inject AuthenticationStateProvider authStateProvider
+@inject IJSRuntime JS
+@inject NavigationManager navigation
+
+<PageTitle>@(receta?.Name ?? "Detalle de Receta")</PageTitle>
+
+<div class="container py-4" style="max-width: 1000px;">
+    <div class="mb-3">
+        <a href="/" class="text-decoration-none text-muted small fw-semibold">
+            <i class="bi bi-arrow-left me-1"></i> Volver al recetario
+        </a>
+    </div>
+
+    @if (cargando)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-brand" role="status"></div>
+        </div>
+    }
+    else if (receta == null)
+    {
+        <div class="alert alert-warning rounded-4">No se encontró la receta solicitada.</div>
+    }
+    else
+    {
+        <!-- Cabecera principal -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden">
+            <div class="recipe-card-banner"></div>
+            <div class="card-body p-4 p-md-5">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                    <div>
+                        <span class="badge bg-brand-soft rounded-pill px-3 py-2 mb-2">
+                            @(receta.CategoryName ?? "General")
+                        </span>
+                        <h1 class="display-6 fw-bold mb-2">@receta.Name</h1>
+                        @if (!string.IsNullOrWhiteSpace(receta.Description))
+                        {
+                            <p class="lead text-muted fs-6 mb-0">@receta.Description</p>
+                        }
+                    </div>
+
+                    <AuthorizeView>
+                        <Authorized>
+                            <div class="d-flex gap-2">
+                                <a href="/recipes/editar/@Id" class="btn btn-outline-primary btn-sm rounded-3 px-3">
+                                    <i class="bi bi-pencil-square me-1"></i> Editar
+                                </a>
+                                <button type="button" class="btn btn-outline-danger btn-sm rounded-3 px-3" @onclick="EliminarReceta">
+                                    <i class="bi bi-trash3 me-1"></i> Eliminar
+                                </button>
+                            </div>
+                        </Authorized>
+                    </AuthorizeView>
+                </div>
+
+                <!-- Barra de métricas -->
+                <div class="row g-3 mt-4 pt-3 border-top">
+                    <div class="col-6 col-md-3">
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="bg-brand-soft rounded-3 p-2">
+                                <i class="bi bi-clock fs-5"></i>
+                            </div>
+                            <div>
+                                <div class="small text-muted">Tiempo</div>
+                                <div class="fw-bold">@receta.PrepTimeMinutes min</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="bg-brand-soft rounded-3 p-2">
+                                <i class="bi bi-people fs-5"></i>
+                            </div>
+                            <div>
+                                <div class="small text-muted">Porciones</div>
+                                <div class="fw-bold">@receta.Servings pers.</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="bg-brand-soft rounded-3 p-2">
+                                <i class="bi bi-basket fs-5"></i>
+                            </div>
+                            <div>
+                                <div class="small text-muted">Ingredientes</div>
+                                <div class="fw-bold">@receta.RecipeIngredients.Count</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="bg-brand-soft rounded-3 p-2">
+                                <i class="bi bi-person-check fs-5"></i>
+                            </div>
+                            <div>
+                                <div class="small text-muted">Autor</div>
+                                <div class="fw-bold text-truncate" style="max-width: 130px;">@(receta.UserName ?? "Chef")</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cuerpo: Ingredientes + Preparación -->
+        <div class="row g-4 mb-4">
+            <div class="col-lg-4">
+                <div class="card border-0 shadow-sm rounded-4 h-100">
+                    <div class="card-body p-4">
+                        <h2 class="h5 fw-bold mb-3">
+                            <i class="bi bi-list-check text-brand me-2"></i>Ingredientes
+                        </h2>
+
+                        @if (!receta.RecipeIngredients.Any())
+                        {
+                            <p class="text-muted small">No se registraron ingredientes.</p>
+                        }
+                        else
+                        {
+                            <ul class="list-group list-group-flush">
+                                @foreach (var ing in receta.RecipeIngredients)
+                                {
+                                    var marcado = ingredientesMarcados.Contains(ing.Id);
+                                    <li class="list-group-item px-0 py-2 d-flex justify-content-between align-items-center">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" id="ing-@ing.Id"
+                                                   checked="@marcado"
+                                                   @onchange="() => ToggleIngrediente(ing.Id)" />
+                                            <label class="form-check-label @(marcado ? "text-decoration-line-through text-muted" : "")"
+                                                   for="ing-@ing.Id">
+                                                @ing.IngredientName
+                                            </label>
+                                        </div>
+                                        <span class="badge bg-light text-dark border">
+                                            @ing.Quantity.ToString("0.##") @ing.Unit
+                                        </span>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-8">
+                <div class="card border-0 shadow-sm rounded-4 h-100">
+                    <div class="card-body p-4">
+                        <h2 class="h5 fw-bold mb-3">
+                            <i class="bi bi-journal-text text-brand me-2"></i>Instrucciones de Preparación
+                        </h2>
+                        <div class="lh-lg" style="white-space: pre-line;">
+                            @receta.Instructions
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sección de Comentarios (CRUD completo) -->
+        <div class="card border-0 shadow-sm rounded-4">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h2 class="h5 fw-bold mb-0">
+                        <i class="bi bi-chat-left-text text-brand me-2"></i>Comentarios (@comentarios.Count)
+                    </h2>
+                </div>
+
+                @if (!string.IsNullOrEmpty(errorComentario))
+                {
+                    <div class="alert alert-danger py-2 small">@errorComentario</div>
+                }
+
+                <!-- Formulario para crear comentario -->
+                <AuthorizeView>
+                    <Authorized>
+                        <div class="bg-light p-3 rounded-3 border mb-4">
+                            <label class="form-label small fw-bold text-muted mb-2">Escribe un comentario o consejo sobre esta receta</label>
+                            <textarea class="form-control mb-2" rows="2"
+                                      placeholder="Ej. Quedó excelente con un poco más de limón..."
+                                      @bind="nuevoComentarioTexto"></textarea>
+                            <div class="d-flex justify-content-end">
+                                <button type="button" class="btn btn-sm btn-brand"
+                                        disabled="@(enviandoComentario || string.IsNullOrWhiteSpace(nuevoComentarioTexto))"
+                                        @onclick="CrearComentario">
+                                    <i class="bi bi-send me-1"></i>
+                                    @(enviandoComentario ? "Publicando..." : "Publicar comentario")
+                                </button>
+                            </div>
+                        </div>
+                    </Authorized>
+                    <NotAuthorized>
+                        <div class="alert alert-light border small d-flex justify-content-between align-items-center mb-4">
+                            <span>Inicia sesión para dejar tu comentario en esta receta.</span>
+                            <a href="/login" class="btn btn-sm btn-outline-primary rounded-pill px-3">Iniciar Sesión</a>
+                        </div>
+                    </NotAuthorized>
+                </AuthorizeView>
+
+                <!-- Listado de comentarios con Editar y Eliminar -->
+                @if (!comentarios.Any())
+                {
+                    <p class="text-muted small text-center py-3 mb-0">
+                        Aún no hay comentarios. ¡Sé el primero en opinar!
+                    </p>
+                }
+                else
+                {
+                    <div class="d-flex flex-column gap-3">
+                        @foreach (var com in comentarios)
+                        {
+                            <div class="p-3 rounded-3 border bg-white">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <i class="bi bi-person-circle text-brand fs-5"></i>
+                                        <span class="fw-bold small">@(com.UserName ?? "Usuario")</span>
+                                        @if (com.CreatedAtUtc != default)
+                                        {
+                                            <span class="text-muted" style="font-size: 0.78rem;">
+                                                • @com.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                                            </span>
+                                        }
+                                    </div>
+
+                                    <AuthorizeView>
+                                        <Authorized>
+                                            <div class="d-flex gap-1">
+                                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2"
+                                                        title="Editar comentario"
+                                                        @onclick="() => IniciarEdicionComentario(com)">
+                                                    <i class="bi bi-pencil"></i>
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2"
+                                                        title="Eliminar comentario"
+                                                        @onclick="() => EliminarComentario(com.Id)">
+                                                    <i class="bi bi-trash3"></i>
+                                                </button>
+                                            </div>
+                                        </Authorized>
+                                    </AuthorizeView>
+                                </div>
+
+                                @if (comentarioEditandoId == com.Id)
+                                {
+                                    <div class="mt-2">
+                                        <textarea class="form-control form-control-sm mb-2" rows="2"
+                                                  @bind="textoComentarioEditado"></textarea>
+                                        <div class="d-flex justify-content-end gap-2">
+                                            <button type="button" class="btn btn-sm btn-outline-secondary"
+                                                    @onclick="CancelarEdicionComentario">
+                                                Cancelar
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-brand"
+                                                    disabled="@string.IsNullOrWhiteSpace(textoComentarioEditado)"
+                                                    @onclick="() => GuardarEdicionComentario(com.Id)">
+                                                Guardar cambios
+                                            </button>
+                                        </div>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <p class="mb-0 small text-dark" style="white-space: pre-line;">@com.Text</p>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private RecipeDtos? receta;
+    private HashSet<int> ingredientesMarcados = new();
+    private bool cargando = true;
+
+    // Estado de comentarios
+    private List<ComentarioDto> comentarios = new();
+    private string nuevoComentarioTexto = string.Empty;
+    private string? errorComentario;
+    private bool enviandoComentario = false;
+    private int? comentarioEditandoId;
+    private string textoComentarioEditado = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            receta = await http.GetFromJsonAsync<RecipeDtos>($"api/Recipes/{Id}");
+            await CargarComentarios();
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private async Task CargarComentarios()
+    {
+        try
+        {
+            comentarios = await http.GetFromJsonAsync<List<ComentarioDto>>($"api/Recipes/{Id}/Comments") ?? new();
+        }
+        catch
+        {
+            // Fallback por si tu CommentsController usa ruta plana api/Comments
+            try
+            {
+                var todos = await http.GetFromJsonAsync<List<ComentarioDto>>("api/Comments") ?? new();
+                comentarios = todos.Where(c => c.RecipeId == Id).ToList();
+            }
+            catch
+            {
+                comentarios = new();
+            }
+        }
+    }
+
+    private async Task CrearComentario()
+    {
+        if (string.IsNullOrWhiteSpace(nuevoComentarioTexto)) return;
+
+        enviandoComentario = true;
+        errorComentario = null;
+
+        try
+        {
+            await AgregarTokenHeader();
+
+            var authState = await authStateProvider.GetAuthenticationStateAsync();
+            var userId = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                      ?? authState.User.FindFirst("id")?.Value
+                      ?? authState.User.FindFirst(ClaimTypes.Email)?.Value
+                      ?? "";
+
+            var payload = new
+            {
+                RecipeId = Id,
+                Text = nuevoComentarioTexto.Trim(),
+                UserId = userId
+            };
+
+            var response = await http.PostAsJsonAsync($"api/Recipes/{Id}/Comments", payload);
+            if (!response.IsSuccessStatusCode && response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                response = await http.PostAsJsonAsync("api/Comments", payload);
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var detalle = await response.Content.ReadAsStringAsync();
+                errorComentario = $"No se pudo publicar el comentario ({(int)response.StatusCode}): {detalle}";
+                return;
+            }
+
+            nuevoComentarioTexto = string.Empty;
+            await CargarComentarios();
+        }
+        catch (Exception ex)
+        {
+            errorComentario = $"Error al comentar: {ex.Message}";
+        }
+        finally
+        {
+            enviandoComentario = false;
+        }
+    }
+
+    private void IniciarEdicionComentario(ComentarioDto com)
+    {
+        comentarioEditandoId = com.Id;
+        textoComentarioEditado = com.Text;
+        errorComentario = null;
+    }
+
+    private void CancelarEdicionComentario()
+    {
+        comentarioEditandoId = null;
+        textoComentarioEditado = string.Empty;
+    }
+
+    private async Task GuardarEdicionComentario(int commentId)
+    {
+        if (string.IsNullOrWhiteSpace(textoComentarioEditado)) return;
+        errorComentario = null;
+
+        try
+        {
+            await AgregarTokenHeader();
+
+            var payload = new
+            {
+                Id = commentId,
+                RecipeId = Id,
+                Text = textoComentarioEditado.Trim()
+            };
+
+            var response = await http.PutAsJsonAsync($"api/Recipes/{Id}/Comments/{commentId}", payload);
+            if (!response.IsSuccessStatusCode && response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                response = await http.PutAsJsonAsync($"api/Comments/{commentId}", payload);
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var detalle = await response.Content.ReadAsStringAsync();
+                errorComentario = $"No se pudo editar ({(int)response.StatusCode}): {detalle}";
+                return;
+            }
+
+            comentarioEditandoId = null;
+            textoComentarioEditado = string.Empty;
+            await CargarComentarios();
+        }
+        catch (Exception ex)
+        {
+            errorComentario = $"Error al actualizar comentario: {ex.Message}";
+        }
+    }
+
+    private async Task EliminarComentario(int commentId)
+    {
+        bool confirmar = await JS.InvokeAsync<bool>("confirm", "¿Eliminar este comentario?");
+        if (!confirmar) return;
+
+        errorComentario = null;
+
+        try
+        {
+            await AgregarTokenHeader();
+
+            var response = await http.DeleteAsync($"api/Recipes/{Id}/Comments/{commentId}");
+            if (!response.IsSuccessStatusCode && response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                response = await http.DeleteAsync($"api/Comments/{commentId}");
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var detalle = await response.Content.ReadAsStringAsync();
+                errorComentario = $"No se pudo eliminar ({(int)response.StatusCode}): {detalle}";
+                return;
+            }
+
+            await CargarComentarios();
+        }
+        catch (Exception ex)
+        {
+            errorComentario = $"Error al eliminar comentario: {ex.Message}";
+        }
+    }
+
+    private void ToggleIngrediente(int id)
+    {
+        if (!ingredientesMarcados.Add(id))
+        {
+            ingredientesMarcados.Remove(id);
+        }
+    }
+
+    private async Task EliminarReceta()
+    {
+        bool confirmar = await JS.InvokeAsync<bool>("confirm", "¿Estás seguro de que deseas eliminar esta receta? Esta acción no se puede deshacer.");
+        if (!confirmar) return;
+
+        await AgregarTokenHeader();
+
+        var response = await http.DeleteAsync($"api/Recipes/{Id}");
+        if (response.IsSuccessStatusCode)
+        {
+            navigation.NavigateTo("/");
+        }
+    }
+
+    private async Task AgregarTokenHeader()
+    {
+        var token = await tokenService.ObtenerToken();
+        if (!string.IsNullOrEmpty(token))
+        {
+            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+    }
+
+    private class ComentarioDto
+    {
+        public int Id { get; set; }
+        public int RecipeId { get; set; }
+        public string Text { get; set; } = string.Empty;
+        public string? UserId { get; set; }
+        public string? UserName { get; set; }
+        public DateTime CreatedAtUtc { get; set; }
+    }
+}
